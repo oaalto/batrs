@@ -1,5 +1,11 @@
 # Engineering Wiki Log
 
+## [2026-12-14] update | Input history ring split and slash-command recall keys
+
+- Updated: [batrs client application](subsystems/batrs-client.md), `docs/manual/ui.md`
+- Sources: `src/app/input_state.rs`, `src/app/mod.rs`, `CONTEXT.md`
+- Notes: Up/Down now browse the game-command ring only; Shift+Up/Shift+Down browse a new slash-command ring, available before login. Slash lines are recorded regardless of Command Dispatch outcome; login name, choice, and password are never recorded, and nothing typed at the Password prompt is recorded. Both rings share one typed-input draft and stay in-memory only.
+
 ## [2026-11-06] update | Shared meditation and dreary hibernation cooldown
 
 - Updated: [Nergal Status](concepts/nergal-status.md), UI and Nergal manuals

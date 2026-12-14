@@ -2,7 +2,9 @@
 
 ## Status
 
-draft
+done
+
+Completed on 2026-12-14 after risk-first and two-axis (Standards/Spec) review via parallel sub-agents. Review P2 findings fixed: wiki log entry moved to the newest-first top of the log, `updated:` frontmatter bumped on the subsystem page, and the manual terminal-variance sentence qualified for the pre-login no-op. Wiki lint (exit 0) and `mkdocs build --strict` pass. This completes the slash-command history feature (slices 01–03).
 
 ## Suggested branch name
 
@@ -32,11 +34,11 @@ Record the manual change in the wiki log (`docs/wiki/log.md`) with an `update` e
 
 ## Acceptance criteria
 
-- [ ] `docs/manual/ui.md` states both key mappings (game ring on Up/Down, slash ring on Shift+Up/Down), slash recall availability before login, and the terminal encoding limitation.
-- [ ] `docs/wiki/log.md` has one `update` entry for the manual change.
-- [ ] `mkdocs build --strict` passes after the docs change.
-- [ ] Wiki lint passes.
-- [ ] No live BatMUD connection or user-local config access is needed.
+- [x] `docs/manual/ui.md` states both key mappings (game ring on Up/Down, slash ring on Shift+Up/Down), slash recall availability before login, and the terminal encoding limitation.
+- [x] `docs/wiki/log.md` has one `update` entry for the manual change.
+- [x] `mkdocs build --strict` passes after the docs change.
+- [x] Wiki lint passes.
+- [x] No live BatMUD connection or user-local config access is needed.
 
 ## Implementation handoff
 

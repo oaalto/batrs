@@ -2,7 +2,7 @@
 title: batrs client application
 type: subsystem
 status: current
-updated: 2026-10-29
+updated: 2026-12-14
 sources:
   - src/main.rs
   - src/app/mod.rs
@@ -31,6 +31,7 @@ batrs is a Rust terminal client for [BatMUD](https://www.bat.org). It connects o
 - The [text input profiling note](../source-notes/text-input-slow-profiling.md) describes older loop/render behavior. Current code uses dirty redraws and a wrapped-output cache; its terminal-poll timing claim no longer applies.
 - Output presentation: `BatApp::prepare_output` copies only the selected wrapped-row viewport into `ViewModel`; the existing paragraph renderer clones only those rows and applies no second scroll offset. `Scrollback` tracks clamped `usize` row ranges, so latest and earlier output remain reachable beyond 65,535 wrapped rows. Shared `Renderer::layout` keeps selection aligned with combat rows, primary status/clock, Secondary Status, and input even on tiny terminals.
 - `OutputBuffer` owns a width-keyed wrapping cache and incorporated source-line count (`src/app/output_buffer.rs`). At unchanged width it wraps only pending retained lines, including multiple batches before a draw; unchanged requests, empty/gagged batches, and height-only changes do no old wrapping. Initial population and width changes wrap all history. Clear resets rows and source progress even before an equal-count refill; zero width returns no rows without consuming pending output. Source and wrapped memory still grow without a history cap; vector growth can occasionally move existing rows, so ordinary extension is amortized, not allocation-free.
+- Input history keeps two rings (`src/app/input_state.rs`): the existing game-command ring browsed with Up/Down, plus a slash-command ring browsed with Shift+Up/Shift+Down, available before login. Slash lines are recorded regardless of Command Dispatch outcome; login name, choice, and password are never recorded, and nothing typed at the Password prompt is recorded. Both rings share one typed-input draft (browsing one ring and then descending the other can overwrite the draft) and stay in-memory only.
 - [Release benchmark evidence](../source-notes/output-history-benchmark.md) records final 10,000-line append-and-draw medians of 0.163–0.168 ms versus the original 101.132 ms (about 602–620× faster). Ordinary append-cache updates and fixed-viewport cached redraws show no material history-size trend across 100/1,000/10,000 lines. A separate extension probe reports occasional outliers rather than hiding allocation-growth limits; offline results are not live-session timing claims.
 - User manual: MkDocs site under `docs/` (`mkdocs.yml`, Material theme).
 - Domain glossary: `CONTEXT.md` at repo root.
