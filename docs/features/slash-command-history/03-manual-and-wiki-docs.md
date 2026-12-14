@@ -52,6 +52,14 @@ Record the manual change in the wiki log (`docs/wiki/log.md`) with an `update` e
 - **Decisions/traps:** The PRD's "no-op" wording for terminals without modified-arrow encoding is imprecise: such terminals deliver Shift+Up/Down as plain Up/Down, so the combo browses the game ring (when logged in) instead of doing nothing. State that in the manual instead of "no-op".
 - **File/API map:** `docs/manual/ui.md` line 15 (extend or replace the "After login, **Up** and **Down** recall prior commands" sentence with the Shift+Up/Shift+Down slash recall), `docs/wiki/log.md` (one `update` entry; see the wiki skill for the entry schema). Validate with `.venv-docs/bin/mkdocs build --strict` and run wiki lint. No source changes.
 
+## Implementation knowledge from Slice 02
+
+**Implementation knowledge from Slice 02 (Slash recall before login)**
+
+- **Contracts/seams:** Pre-login slash recall now ships: `docs/manual/ui.md` can state that Shift+Up/Shift+Down recall client slash commands both before and after login.
+- **Decisions/traps:** Nothing typed at the `Password:` prompt is ever recorded, even slash-prefixed lines; login name, server choice, and password never enter any ring. Keep any manual secret-safety wording aligned with that.
+- **File/API map:** `docs/manual/ui.md` line 15, `docs/wiki/log.md` (one `update` entry); slice 03 owns both. No source changes.
+
 ## Blocked by
 
 - [Slice 01: Separate slash-command recall ring](01-slash-recall-ring.md)

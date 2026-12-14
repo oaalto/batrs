@@ -2,7 +2,9 @@
 
 ## Status
 
-draft
+done
+
+Completed on 2026-12-14 after risk-first and two-axis (Standards/Spec) review via parallel sub-agents. Review findings fixed: game-ring leak regression guard in tests (login name, choice, and password verified absent after login), a recording guard at the Password prompt (slash-prefixed lines typed there are never recalled), and Choice-state coverage. Gates: format, warning-clean Clippy, and 827 automated tests pass. Knowledge handoff delivered to slice 03.
 
 ## Suggested branch name
 
@@ -32,11 +34,11 @@ The pre-login path pushes a submitted line into the slash ring exactly when the 
 
 ## Acceptance criteria
 
-- [ ] Before login, submitting `/help` then `/clear` makes Shift+Up recall `/clear` then `/help`; Shift+Down returns to the typed draft.
-- [ ] Before login, submitting a non-slash line (for example the login name in Name state) records nothing in either ring; password input never appears in any ring.
-- [ ] The logged-in recording behavior from slice 01 is unchanged (regression covered by the slice 01 tests).
-- [ ] No live BatMUD connection, user-local config/log/database access, or runtime session is needed for automated acceptance.
-- [ ] Cargo gates pass: `cargo fmt --all`, `cargo build --all-targets`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-targets --all-features`.
+- [x] Before login, submitting `/help` then `/clear` makes Shift+Up recall `/clear` then `/help`; Shift+Down returns to the typed draft.
+- [x] Before login, submitting a non-slash line (for example the login name in Name state) records nothing in either ring; password input never appears in any ring (including slash-prefixed lines typed at the `Password:` prompt).
+- [x] The logged-in recording behavior from slice 01 is unchanged (regression covered by the slice 01 tests).
+- [x] No live BatMUD connection, user-local config/log/database access, or runtime session is needed for automated acceptance.
+- [x] Cargo gates pass: `cargo fmt --all`, `cargo build --all-targets`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-targets --all-features`.
 
 ## Implementation handoff
 

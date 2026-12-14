@@ -555,6 +555,11 @@ impl BatApp {
                 if self.apply_command_effects(effects) {
                     self.scrollback.follow_latest();
                 }
+                // Slash submits stay recallable before login, but nothing typed
+                // at the password prompt is ever recalled.
+                if self.session.login_state() != LoginState::Password {
+                    self.input.push_history(input);
+                }
             } else {
                 if !input.is_empty() && self.session.login_state() == LoginState::Name {
                     self.session.set_login_name(input.clone());
@@ -3635,5 +3640,91 @@ mod tests {
         app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
 
         assert_eq!(app.input.displayed_input(), "look");
+    }
+
+    #[test]
+    fn slash_commands_submitted_before_login_are_recalled_with_shift_arrows() {
+        let (mut app, _command_receiver) = test_app();
+        app.input.insert_str("/help");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        app.input.insert_str("/clear");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/clear");
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/help");
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/clear");
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "");
+    }
+
+    #[test]
+    fn pre_login_browse_does_not_mix_login_input_into_any_ring() {
+        let (mut app, _command_receiver) = test_app();
+        app.input.insert_str("tester");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        app.input.insert_str("/clear");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "");
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/clear");
+        app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "");
+
+        // The login name never leaked into the game ring, visible after login.
+        log_in(&mut app);
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "");
+    }
+
+    #[test]
+    fn pre_login_choice_input_is_never_recorded() {
+        let (mut app, _command_receiver) = test_app();
+        app.session
+            .update_login_state("Please enter your choice or name:");
+        app.input.insert_str("3");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        app.input.insert_str("/help");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/help");
+        app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "");
+
+        // The choice input never leaked into the game ring, visible after login.
+        log_in(&mut app);
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "");
+    }
+
+    #[test]
+    fn pre_login_password_submit_is_never_recorded() {
+        let (mut app, _command_receiver) = test_app();
+        app.session.update_login_state("Password:");
+        app.input.insert_str("hunter2");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "");
+
+        // Even a slash-prefixed line typed at the password prompt is not recalled.
+        app.input.insert_str("/clear");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "");
+
+        // The password never leaked into the game ring, visible after login.
+        log_in(&mut app);
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "");
     }
 }
