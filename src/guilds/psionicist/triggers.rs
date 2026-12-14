@@ -202,14 +202,16 @@ mod tests {
         let grapheme_fragment = styled.plain_line[..fragment].graphemes(true).count();
         let grapheme_end = styled.plain_line[..frag_end].graphemes(true).count();
 
-        for i in 0..grapheme_fragment {
-            assert!(
-                styled.styled_chars[i].color == AnsiCode::DefaultColor,
-                "{i}",
-            );
+        for (i, styled_char) in styled.styled_chars[..grapheme_fragment].iter().enumerate() {
+            assert!(styled_char.color == AnsiCode::DefaultColor, "{i}",);
         }
-        for i in grapheme_fragment..grapheme_end {
-            assert_eq!(styled.styled_chars[i].color, AnsiCode::Magenta);
+        for styled_char in styled
+            .styled_chars
+            .iter()
+            .take(grapheme_end)
+            .skip(grapheme_fragment)
+        {
+            assert_eq!(styled_char.color, AnsiCode::Magenta);
         }
     }
 }
