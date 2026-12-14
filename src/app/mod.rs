@@ -400,12 +400,35 @@ impl BatApp {
                 self.input.move_cursor_word_right();
             }
             KeyCode::Right => self.input.move_cursor_right(),
-            KeyCode::Up if self.session.is_logged_in() => {
-                self.input
-                    .move_history(input_state::HistoryDirection::Previous);
+            KeyCode::Up if event.modifiers.contains(KeyModifiers::SHIFT) => {
+                self.input.move_history(
+                    input_state::HistoryRing::Slash,
+                    input_state::HistoryDirection::Previous,
+                );
             }
-            KeyCode::Down if self.session.is_logged_in() => {
-                self.input.move_history(input_state::HistoryDirection::Next);
+            KeyCode::Down if event.modifiers.contains(KeyModifiers::SHIFT) => {
+                self.input.move_history(
+                    input_state::HistoryRing::Slash,
+                    input_state::HistoryDirection::Next,
+                );
+            }
+            KeyCode::Up
+                if self.session.is_logged_in()
+                    && !event.modifiers.contains(KeyModifiers::SHIFT) =>
+            {
+                self.input.move_history(
+                    input_state::HistoryRing::Game,
+                    input_state::HistoryDirection::Previous,
+                );
+            }
+            KeyCode::Down
+                if self.session.is_logged_in()
+                    && !event.modifiers.contains(KeyModifiers::SHIFT) =>
+            {
+                self.input.move_history(
+                    input_state::HistoryRing::Game,
+                    input_state::HistoryDirection::Next,
+                );
             }
             KeyCode::Char(c)
                 if !event.modifiers.contains(KeyModifiers::CONTROL)
@@ -514,7 +537,7 @@ impl BatApp {
     fn submit_input(&mut self) {
         if !self.session.is_logged_in() {
             let input = self.input.take_displayed_input();
-            if input.starts_with('/') {
+            if input_state::InputState::is_slash_command(&input) {
                 let effects = command::dispatch(
                     command::CommandDispatchInput::new(
                         &input,
@@ -3319,8 +3342,10 @@ mod tests {
             app.output.plain_lines(),
             vec!["old output", "Reconnect started."]
         );
-        app.input
-            .move_history(input_state::HistoryDirection::Previous);
+        app.input.move_history(
+            input_state::HistoryRing::Game,
+            input_state::HistoryDirection::Previous,
+        );
         assert_eq!(app.input.displayed_input(), "look");
         assert_eq!(app.session.login_state(), LoginState::Choice);
         assert!(app.selected_guilds.is_empty());
@@ -3517,5 +3542,98 @@ mod tests {
         assert_eq!(command_receiver.try_recv().as_deref(), Ok("look"));
         assert_eq!(command_receiver.try_recv().as_deref(), Ok("say hello"));
         assert_eq!(app.input.displayed_input(), "north");
+    }
+
+    #[test]
+    fn shift_arrows_recall_slash_commands_and_plain_arrows_game_commands() {
+        let (mut app, _command_receiver) = test_app();
+        log_in(&mut app);
+        app.input.insert_str("look");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        app.input.insert_str("north");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        app.input.insert_str("/clear");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        app.input.insert_str("/help");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/help");
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/clear");
+        app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/help");
+        app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "");
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "north");
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "look");
+        app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "north");
+        app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "");
+    }
+
+    #[test]
+    fn shift_up_browses_slash_ring_before_login() {
+        let (mut app, _command_receiver) = test_app();
+        app.input.push_history("/clear".to_string());
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+
+        assert_eq!(app.input.displayed_input(), "/clear");
+    }
+
+    #[test]
+    fn submitting_unknown_slash_command_records_it_for_recall() {
+        let (mut app, _command_receiver) = test_app();
+        log_in(&mut app);
+        app.input.insert_str("/ll");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+
+        assert_eq!(app.input.displayed_input(), "/ll");
+    }
+
+    #[test]
+    fn pasted_mixed_lines_route_to_matching_rings() {
+        let (mut app, _command_receiver) = test_app();
+        log_in(&mut app);
+
+        app.handle_paste_event("look\n/clear\n".to_string());
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "look");
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/clear");
+    }
+
+    #[test]
+    fn shift_up_browses_slash_ring_not_game_ring() {
+        let (mut app, _command_receiver) = test_app();
+        log_in(&mut app);
+        app.input.insert_str("look");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        app.input.insert_str("/clear");
+        app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+        assert_eq!(app.input.displayed_input(), "/clear");
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(app.input.displayed_input(), "look");
+    }
+
+    #[test]
+    fn plain_up_does_not_browse_history_before_login() {
+        let (mut app, _command_receiver) = test_app();
+        app.input.insert_str("look");
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+
+        assert_eq!(app.input.displayed_input(), "look");
     }
 }
